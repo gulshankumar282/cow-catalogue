@@ -1,0 +1,238 @@
+<div class="app-container">
+      <header class="app-header">
+        <h1>🐮 Cow Catalog</h1>
+      </header>
+
+      <!-- Cow List View -->
+      <div *ngIf="currentView === 'list'" class="view-container">
+        <div class="list-header">
+          <h2>Cow Inventory</h2>
+          <button class="btn-primary" (click)="openAddForm()">
+            <span class="icon">+</span> Add New Cow
+          </button>
+        </div>
+
+        <!-- Search and Filters -->
+        <div class="search-filter-section">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input 
+              type="text" 
+              [(ngModel)]="searchTerm" 
+              placeholder="Search by ear tag..."
+              class="search-input"
+            >
+          </div>
+
+          <button class="btn-filter" (click)="toggleFilters()">
+            <span class="icon">⚙️</span> Filters
+          </button>
+        </div>
+
+        <div *ngIf="showFilters" class="filters-panel">
+          <div class="filter-group">
+            <label>Status:</label>
+            <select [(ngModel)]="statusFilter" class="filter-select">
+              <option value="">All Statuses</option>
+              <option value="Active">Active</option>
+              <option value="In Treatment">In Treatment</option>
+              <option value="Deceased">Deceased</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label>Pen:</label>
+            <select [(ngModel)]="penFilter" class="filter-select">
+              <option value="">All Pens</option>
+              <option *ngFor="let pen of getUniquePens()" [value]="pen">{{ pen }}</option>
+            </select>
+          </div>
+
+          <button class="btn-clear" (click)="clearFilters()">Clear Filters</button>
+        </div>
+
+        <!-- Cow List -->
+        <div class="list-content">
+          <div class="cow-list">
+            <div 
+              *ngFor="let cow of getFilteredCows()" 
+              class="cow-card"
+              (click)="viewCowDetail(cow)"
+            >
+            <div class="cow-card-header">
+              <h3>{{ cow.earTag }}</h3>
+              <span [class]="'status-badge status-' + cow.status.toLowerCase().replace(' ', '-')">
+                {{ cow.status }}
+              </span>
+            </div>
+            <div class="cow-card-body">
+              <div class="cow-info">
+                <span class="info-label">Sex:</span>
+                <span>{{ cow.sex }}</span>
+              </div>
+              <div class="cow-info">
+                <span class="info-label">Pen:</span>
+                <span>{{ cow.pen }}</span>
+              </div>
+              <div class="cow-info">
+                <span class="info-label">Last Event:</span>
+                <span>{{ formatDate(getLastEventDate(cow)) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="getFilteredCows().length === 0" class="no-results">
+            <p>No cows found matching your criteria.</p>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      <!-- Add Cow Form View -->
+      <div *ngIf="currentView === 'add'" class="view-container">
+        <div class="form-header">
+          <button class="btn-back" (click)="backToList()">
+            <span class="icon">←</span> Back
+          </button>
+          <h2>Add New Cow</h2>
+        </div>
+
+        <div class="form-content">
+          <form [formGroup]="cowForm" (ngSubmit)="saveCow()" class="cow-form">
+          <div class="form-group">
+            <label>Ear Tag Number *</label>
+            <input 
+              type="text" 
+              formControlName="earTag" 
+              class="form-input"
+              placeholder="e.g., COW-005"
+            >
+            <div class="error-message" *ngIf="cowForm.get('earTag')?.touched && cowForm.get('earTag')?.errors?.['required']">
+              Ear tag is required
+            </div>
+            <div class="error-message" *ngIf="cowForm.get('earTag')?.touched && cowForm.get('earTag')?.errors?.['duplicate']">
+              This ear tag already exists
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Sex *</label>
+            <select formControlName="sex" class="form-input">
+              <option value="">Select sex</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+            <div class="error-message" *ngIf="cowForm.get('sex')?.touched && cowForm.get('sex')?.errors?.['required']">
+              Sex is required
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Pen *</label>
+            <input 
+              type="text" 
+              formControlName="pen" 
+              class="form-input"
+              placeholder="e.g., A1"
+            >
+            <div class="error-message" *ngIf="cowForm.get('pen')?.touched && cowForm.get('pen')?.errors?.['required']">
+              Pen is required
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Status *</label>
+            <select formControlName="status" class="form-input">
+              <option value="Active">Active</option>
+              <option value="In Treatment">In Treatment</option>
+              <option value="Deceased">Deceased</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Weight (kg)</label>
+            <input 
+              type="number" 
+              formControlName="weight" 
+              class="form-input"
+              placeholder="Optional"
+            >
+            <div class="error-message" *ngIf="cowForm.get('weight')?.touched && cowForm.get('weight')?.errors?.['min']">
+              Weight must be positive
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn-secondary" (click)="backToList()">Cancel</button>
+            <button type="submit" class="btn-primary" [disabled]="!cowForm.valid">Save Cow</button>
+          </div>
+        </form>
+        </div>
+      </div>
+
+      <!-- Cow Detail View -->
+      <div *ngIf="currentView === 'detail' && selectedCow" class="view-container">
+        <div class="form-header">
+          <button class="btn-back" (click)="backToList()">
+            <span class="icon">←</span> Back to List
+          </button>
+          <h2>Cow Details</h2>
+        </div>
+
+        <div class="detail-container">
+          <div class="detail-card">
+            <div class="detail-header">
+              <h2>{{ selectedCow.earTag }}</h2>
+              <span [class]="'status-badge status-' + selectedCow.status.toLowerCase().replace(' ', '-')">
+                {{ selectedCow.status }}
+              </span>
+            </div>
+
+            <div class="detail-grid">
+              <div class="detail-item">
+                <span class="detail-label">Sex</span>
+                <span class="detail-value">{{ selectedCow.sex }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Pen</span>
+                <span class="detail-value">{{ selectedCow.pen }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Current Weight</span>
+                <span class="detail-value">
+                  {{ selectedCow.weight ? selectedCow.weight + ' kg' : 'N/A' }}
+                </span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Daily Weight Gain</span>
+                <span class="detail-value">
+                  {{ calculateDailyWeightGain(selectedCow.events) || 'N/A' }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="timeline-card">
+            <h3>Event Timeline</h3>
+            <div class="timeline">
+              <div *ngFor="let event of getSortedEvents(selectedCow.events)" class="timeline-item">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content">
+                  <div class="timeline-header">
+                    <span class="timeline-type">{{ event.type }}</span>
+                    <span class="timeline-date">{{ formatDate(event.date) }}</span>
+                  </div>
+                  <p class="timeline-details">{{ event.details }}</p>
+                  <div *ngIf="event.weight" class="timeline-meta">
+                    Weight: {{ event.weight }} kg
+                  </div>
+                  <div *ngIf="event.fromPen && event.toPen" class="timeline-meta">
+                    Moved from {{ event.fromPen }} to {{ event.toPen }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
